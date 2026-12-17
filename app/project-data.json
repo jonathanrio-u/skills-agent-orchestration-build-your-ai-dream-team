@@ -1,0 +1,51 @@
+{
+  "projects": [
+    {
+      "name": "Octo Docs Refresh",
+      "owner": "Mona",
+      "status": "active",
+      "recentActivity": "Dec 15 — Merged navigation redesign PR",
+      "priority": "high",
+      "summary": "Modernizing the contributor docs so new folks can ship their first PR in a day."
+    },
+    {
+      "name": "Release Radar",
+      "owner": "Priya Natarajan",
+      "status": "at-risk",
+      "recentActivity": "Dec 14 — Changelog automation slipped past the sprint goal",
+      "priority": "high",
+      "summary": "Automates release notes from labeled pull requests."
+    },
+    {
+      "name": "Pixel Pantry",
+      "owner": "Diego Alvarez",
+      "status": "blocked",
+      "recentActivity": "Dec 12 — Waiting on design tokens from the Designer",
+      "priority": "medium",
+      "summary": "A shared icon and illustration library for every team app."
+    },
+    {
+      "name": "Test Turbo",
+      "owner": "Mona",
+      "status": "active",
+      "recentActivity": "Dec 16 — Cut CI runtime from 14 to 9 minutes with parallel shards",
+      "priority": "medium",
+      "summary": "Speeds up the test suite so feedback lands before your coffee cools."
+    },
+    {
+      "name": "Accessibility Audit 2026",
+      "owner": "Sam Okafor",
+      "status": "completed",
+      "recentActivity": "Dec 10 — Closed the final contrast and focus-order issues",
+      "priority": "low",
+      "summary": "Brought all public pages up to WCAG 2.2 AA."
+    },
+    {
+      "name": "Good First Issues Garden",
+      "owner": "Lee Chen",
+      "status": "completed",
+      "recentActivity": "Dec 8 — Labeled 24 starter issues across three repos",
+      "priority": "low"
+    }
+  ]
+}

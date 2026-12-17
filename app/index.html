@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Project Pulse: a quick view of active projects, owners, status, recent activity, and priority.">
+  <title>Project Pulse</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="dashboard">
+    <header class="dashboard__header">
+      <h1 class="dashboard__title">Project Pulse</h1>
+      <p class="dashboard__subtitle">Which projects are moving, who owns them, and what needs attention.</p>
+      <p class="dashboard__summary" id="dashboard-summary" aria-live="polite"></p>
+    </header>
+
+    <noscript>
+      <p class="dashboard__message dashboard__message--error" role="alert">
+        Project Pulse needs JavaScript to load project data. Please enable JavaScript and reload the page.
+      </p>
+    </noscript>
+
+    <p class="dashboard__message dashboard__message--loading" id="dashboard-message" role="status">Loading projects…</p>
+
+    <ul class="project-grid" id="project-grid" aria-label="Projects"></ul>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var DATA_URL = "project-data.json";
+      var LAUNCH_NAME = "Run Project Pulse Dashboard";
+      var MISSING_TEXT = "Not provided";
+      var NOT_SET_TEXT = "Not set";
+
+      var STATUS_LABELS = {
+        "active": "Active",
+        "at-risk": "At risk",
+        "blocked": "Blocked",
+        "completed": "Completed"
+      };
+
+      var PRIORITY_LABELS = {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      };
+
+      var messageElement = document.getElementById("dashboard-message");
+      var gridElement = document.getElementById("project-grid");
+      var summaryElement = document.getElementById("dashboard-summary");
+      var dashboardElement = messageElement.parentNode;
+
+      // Detach/attach nodes instead of using the hidden attribute, so a CSS
+      // display rule can never leave an empty message box or grid on screen.
+      function attach(element) {
+        if (!element.isConnected) {
+          dashboardElement.appendChild(element);
+        }
+      }
+
+      function detach(element) {
+        if (element.parentNode) {
+          element.parentNode.removeChild(element);
+        }
+      }
+
+      detach(gridElement);
+
+      function isNonEmptyString(value) {
+        return typeof value === "string" && value.trim() !== "";
+      }
+
+      // Trim, lowercase, and convert runs of whitespace/underscores to "-".
+      function normalizeKey(value) {
+        if (!isNonEmptyString(value)) {
+          return "";
+        }
+        return value.trim().toLowerCase().replace(/[\s_]+/g, "-");
+      }
+
+      // Returns { modifier, label } for a status or priority value.
+      function describeValue(rawValue, labels) {
+        var key = normalizeKey(rawValue);
+        if (key === "") {
+          return { modifier: "unknown", label: NOT_SET_TEXT };
+        }
+        if (Object.prototype.hasOwnProperty.call(labels, key)) {
+          return { modifier: key, label: labels[key] };
+        }
+        return { modifier: "unknown", label: rawValue.trim() };
+      }
+
+      // Message states: "loading", "error", "empty". Pass "" to hide.
+      // `parts` is an array of strings or { strong: "text" } objects.
+      function showMessage(variant, parts) {
+        messageElement.className = "dashboard__message dashboard__message--" + variant;
+        messageElement.setAttribute("role", variant === "error" ? "alert" : "status");
+        messageElement.textContent = "";
+        parts.forEach(function (part) {
+          if (typeof part === "string") {
+            messageElement.appendChild(document.createTextNode(part));
+          } else {
+            var strong = document.createElement("strong");
+            strong.textContent = part.strong;
+            messageElement.appendChild(strong);
+          }
+        });
+        detach(gridElement);
+        attach(messageElement);
+      }
+
+      function hideMessage() {
+        messageElement.textContent = "";
+        detach(messageElement);
+      }
+
+      function createTextElement(tagName, className, text) {
+        var element = document.createElement(tagName);
+        element.className = className;
+        element.textContent = text;
+        return element;
+      }
+
+      // Appends either the value or a muted "Not provided" span.
+      function appendValueOrMissing(parent, value) {
+        if (isNonEmptyString(value)) {
+          parent.appendChild(document.createTextNode(value.trim()));
+        } else {
+          parent.appendChild(createTextElement("span", "is-missing", MISSING_TEXT));
+        }
+      }
+
+      function buildProjectCard(project) {
+        var status = describeValue(project.status, STATUS_LABELS);
+        var priority = describeValue(project.priority, PRIORITY_LABELS);
+
+        var card = document.createElement("li");
+        card.className = "project-card project-card--priority-" + priority.modifier;
+
+        // Header: name + status badge
+        var header = document.createElement("div");
+        header.className = "project-card__header";
+
+        var name = document.createElement("h2");
+        name.className = "project-card__name";
+        appendValueOrMissing(name, project.name);
+        header.appendChild(name);
+
+        var badge = document.createElement("span");
+        badge.className = "status-badge status-badge--" + status.modifier;
+        badge.appendChild(createTextElement("span", "visually-hidden", "Status: "));
+        badge.appendChild(document.createTextNode(status.label));
+        header.appendChild(badge);
+        card.appendChild(header);
+
+        // Owner
+        var owner = document.createElement("p");
+        owner.className = "project-card__owner";
+        owner.appendChild(document.createTextNode("Owner: "));
+        appendValueOrMissing(owner, project.owner);
+        card.appendChild(owner);
+
+        // Optional summary
+        if (isNonEmptyString(project.summary)) {
+          card.appendChild(createTextElement("p", "project-card__summary", project.summary.trim()));
+        }
+
+        // Recent activity
+        var activity = document.createElement("div");
+        activity.className = "project-card__activity";
+        activity.appendChild(createTextElement("span", "project-card__label", "Recent activity"));
+        var activityText = document.createElement("p");
+        appendValueOrMissing(activityText, project.recentActivity);
+        activity.appendChild(activityText);
+        card.appendChild(activity);
+
+        // Meta: priority indicator
+        var meta = document.createElement("div");
+        meta.className = "project-card__meta";
+        meta.appendChild(createTextElement(
+          "span",
+          "priority-indicator priority-indicator--" + priority.modifier,
+          "Priority: " + priority.label
+        ));
+        card.appendChild(meta);
+
+        return card;
+      }
+
+      function updateSummary(projects) {
+        var atRiskCount = projects.filter(function (project) {
+          var key = normalizeKey(project.status);
+          return key === "at-risk" || key === "blocked";
+        }).length;
+        var countText = projects.length + (projects.length === 1 ? " project" : " projects");
+        summaryElement.textContent = countText + " · " + atRiskCount + " at risk or blocked";
+      }
+
+      function renderProjects(projects) {
+        var validProjects = projects.filter(function (project, index) {
+          var isObject = project !== null && typeof project === "object" && !Array.isArray(project);
+          if (!isObject) {
+            console.warn("Project Pulse: skipping projects[" + index + "] because it is not an object.", project);
+          }
+          return isObject;
+        });
+
+        if (validProjects.length === 0) {
+          summaryElement.textContent = "";
+          showMessage("empty", ["No projects yet. Add projects to app/project-data.json."]);
+          return;
+        }
+
+        gridElement.textContent = "";
+        validProjects.forEach(function (project) {
+          gridElement.appendChild(buildProjectCard(project));
+        });
+        updateSummary(validProjects);
+        hideMessage();
+        attach(gridElement);
+      }
+
+      function showLoadFailure() {
+        showMessage("error", [
+          "Couldn't load project data. Open the dashboard with ",
+          { strong: LAUNCH_NAME },
+          " (serves app/ on port 5500)."
+        ]);
+      }
+
+      function loadProjects() {
+        showMessage("loading", ["Loading projects…"]);
+
+        fetch(DATA_URL, { cache: "no-store" })
+          .catch(function (networkError) {
+            console.error("Project Pulse: failed to fetch " + DATA_URL, networkError);
+            showLoadFailure();
+            return null;
+          })
+          .then(function (response) {
+            if (response === null) {
+              return;
+            }
+            if (!response.ok) {
+              showMessage("error", [
+                "Couldn't load project data (HTTP " + response.status + "). Make sure app/project-data.json exists and open the dashboard with ",
+                { strong: LAUNCH_NAME },
+                "."
+              ]);
+              return;
+            }
+            return response.text().then(function (bodyText) {
+              var data;
+              try {
+                data = JSON.parse(bodyText);
+              } catch (parseError) {
+                console.error("Project Pulse: invalid JSON in " + DATA_URL, parseError);
+                showMessage("error", ["Project data is not valid JSON."]);
+                return;
+              }
+              if (data === null || typeof data !== "object" || !Array.isArray(data.projects)) {
+                showMessage("error", ["Project data must contain a top-level \"projects\" array."]);
+                return;
+              }
+              renderProjects(data.projects);
+            });
+          })
+          .catch(function (unexpectedError) {
+            console.error("Project Pulse: unexpected error while rendering projects", unexpectedError);
+            showLoadFailure();
+          });
+      }
+
+      loadProjects();
+    })();
+  </script>
+</body>
+</html>
